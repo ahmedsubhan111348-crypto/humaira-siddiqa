@@ -1,0 +1,456 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Helper Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'pinksaltfasttargetco@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isStringList(listVal, maxItems, maxItemLen) {
+      return listVal is list &&
+        listVal.size() <= maxItems &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= maxItemLen));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['super_admin', 'admin'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'photoUrl', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        isOptionalString(data, 'photoUrl', 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'companyName', 'phone', 'country', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        isOptionalString(data, 'companyName', 160) &&
+        isOptionalString(data, 'phone', 60) &&
+        isOptionalString(data, 'country', 100) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['slug', 'name', 'description', 'sortOrder', 'active', 'updatedAt']) &&
+        data.keys().hasOnly(['slug', 'name', 'subtitle', 'description', 'heroImage', 'sortOrder', 'active', 'updatedAt']) &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 80 && data.slug.matches('^[a-z0-9\\-]+$') &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        isOptionalString(data, 'subtitle', 200) &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 2000 &&
+        isOptionalString(data, 'heroImage', 600) &&
+        data.sortOrder is number &&
+        data.active is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'slug', 'name', 'categorySlug', 'shortDescription', 'description', 'origin',
+          'grades', 'particleSize', 'colorVariations', 'puritySpec', 'moistureSpec',
+          'packagingOptions', 'availableWeights', 'privateLabeling', 'exportPackaging',
+          'storageInstructions', 'applications', 'moq', 'shippingOptions', 'modelType',
+          'galleryImages', 'featured', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug', 'name', 'categorySlug', 'shortDescription', 'description', 'origin',
+          'grades', 'particleSize', 'colorVariations', 'puritySpec', 'moistureSpec',
+          'packagingOptions', 'availableWeights', 'privateLabeling', 'exportPackaging',
+          'storageInstructions', 'applications', 'moq', 'shippingOptions', 'modelType',
+          'modelUrl', 'galleryImages', 'featured', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 100 && data.slug.matches('^[a-z0-9\\-]+$') &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 160 &&
+        data.categorySlug is string && data.categorySlug.size() >= 2 && data.categorySlug.size() <= 80 &&
+        data.shortDescription is string && data.shortDescription.size() >= 5 && data.shortDescription.size() <= 400 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 4000 &&
+        data.origin is string && data.origin.size() <= 200 &&
+        isStringList(data.grades, 20, 100) &&
+        data.particleSize is string && data.particleSize.size() <= 200 &&
+        data.colorVariations is string && data.colorVariations.size() <= 300 &&
+        data.puritySpec is string && data.puritySpec.size() <= 500 &&
+        data.moistureSpec is string && data.moistureSpec.size() <= 200 &&
+        isStringList(data.packagingOptions, 20, 140) &&
+        isStringList(data.availableWeights, 20, 80) &&
+        data.privateLabeling is string && data.privateLabeling.size() <= 500 &&
+        data.exportPackaging is string && data.exportPackaging.size() <= 600 &&
+        data.storageInstructions is string && data.storageInstructions.size() <= 500 &&
+        isStringList(data.applications, 20, 120) &&
+        data.moq is string && data.moq.size() <= 200 &&
+        isStringList(data.shippingOptions, 10, 140) &&
+        data.modelType in ['crystal-jar', 'coarse-crystals', 'fine-grain', 'salt-block', 'salt-lamp', 'bath-crystals'] &&
+        isOptionalString(data, 'modelUrl', 600) &&
+        isStringList(data.galleryImages, 12, 600) &&
+        data.featured is bool &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+          'inquiryRef', 'fullName', 'companyName', 'businessEmail', 'whatsappNumber',
+          'country', 'destinationPort', 'containerType', 'products', 'estimatedQuantity',
+          'packagingPreference', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'inquiryRef', 'fullName', 'companyName', 'businessEmail', 'whatsappNumber',
+          'country', 'destinationPort', 'containerType', 'products', 'estimatedQuantity',
+          'packagingPreference', 'customNotes', 'referenceDocName', 'referenceDocUrl',
+          'status', 'internalNotes', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.inquiryRef is string && data.inquiryRef.size() >= 4 && data.inquiryRef.size() <= 40 && data.inquiryRef.matches('^[A-Z0-9\\-]+$') &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 140 &&
+        data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 180 &&
+        data.businessEmail is string && data.businessEmail.size() >= 5 && data.businessEmail.size() <= 200 &&
+        data.whatsappNumber is string && data.whatsappNumber.size() >= 5 && data.whatsappNumber.size() <= 50 &&
+        data.country is string && data.country.size() >= 2 && data.country.size() <= 100 &&
+        data.destinationPort is string && data.destinationPort.size() >= 2 && data.destinationPort.size() <= 140 &&
+        data.containerType in ['20FT Container', '40FT Container', 'Custom Container Inquiry'] &&
+        data.products is list && data.products.size() >= 1 && data.products.size() <= 20 &&
+        data.products[0] is map &&
+        data.products[0].keys().hasOnly(['productSlug', 'productName', 'grade', 'quantity', 'unit']) &&
+        data.products[0].productName is string && data.products[0].productName.size() <= 160 &&
+        data.estimatedQuantity is string && data.estimatedQuantity.size() >= 1 && data.estimatedQuantity.size() <= 140 &&
+        data.packagingPreference is string && data.packagingPreference.size() >= 1 && data.packagingPreference.size() <= 200 &&
+        isOptionalString(data, 'customNotes', 3000) &&
+        isOptionalString(data, 'referenceDocName', 200) &&
+        isOptionalString(data, 'referenceDocUrl', 600) &&
+        data.status in ['pending', 'reviewing', 'quoted', 'confirmed', 'archived'] &&
+        isOptionalString(data, 'internalNotes', 3000) &&
+        isOptionalString(data, 'ownerUid', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+          'bookingRef', 'fullName', 'companyName', 'businessEmail', 'whatsappNumber',
+          'country', 'city', 'interestedProduct', 'expectedQuantity', 'containerType',
+          'preferredDate', 'preferredTime', 'meetingType', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bookingRef', 'fullName', 'companyName', 'businessEmail', 'whatsappNumber',
+          'country', 'city', 'interestedProduct', 'expectedQuantity', 'containerType',
+          'preferredDate', 'preferredTime', 'meetingType', 'message', 'status',
+          'adminNotes', 'rescheduledDate', 'rescheduledTime', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.bookingRef is string && data.bookingRef.size() >= 4 && data.bookingRef.size() <= 40 && data.bookingRef.matches('^[A-Z0-9\\-]+$') &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 140 &&
+        data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 180 &&
+        data.businessEmail is string && data.businessEmail.size() >= 5 && data.businessEmail.size() <= 200 &&
+        data.whatsappNumber is string && data.whatsappNumber.size() >= 5 && data.whatsappNumber.size() <= 50 &&
+        data.country is string && data.country.size() >= 2 && data.country.size() <= 100 &&
+        data.city is string && data.city.size() >= 1 && data.city.size() <= 120 &&
+        data.interestedProduct is string && data.interestedProduct.size() >= 2 && data.interestedProduct.size() <= 200 &&
+        data.expectedQuantity is string && data.expectedQuantity.size() >= 1 && data.expectedQuantity.size() <= 120 &&
+        data.containerType in ['20FT Container', '40FT Container', 'Custom Container Inquiry'] &&
+        data.preferredDate is string && data.preferredDate.size() >= 8 && data.preferredDate.size() <= 20 &&
+        data.preferredTime is string && data.preferredTime.size() >= 3 && data.preferredTime.size() <= 40 &&
+        data.meetingType in ['Online Meeting', 'WhatsApp Meeting', 'Phone Consultation', 'In-Person Business Meeting'] &&
+        isOptionalString(data, 'message', 2000) &&
+        data.status in ['pending', 'approved', 'rejected', 'rescheduled'] &&
+        isOptionalString(data, 'adminNotes', 2000) &&
+        isOptionalString(data, 'rescheduledDate', 20) &&
+        isOptionalString(data, 'rescheduledTime', 40) &&
+        isOptionalString(data, 'ownerUid', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAppointmentSlot(data) {
+      return data.keys().hasAll(['date', 'timeSlots', 'available', 'updatedAt']) &&
+        data.keys().hasOnly(['date', 'timeSlots', 'available', 'notes', 'updatedAt']) &&
+        data.date is string && data.date.size() >= 8 && data.date.size() <= 20 &&
+        isStringList(data.timeSlots, 24, 40) &&
+        data.available is bool &&
+        isOptionalString(data, 'notes', 300) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCertificate(data) {
+      return data.keys().hasAll(['title', 'issuer', 'documentType', 'verified', 'pdfUrl', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'issuer', 'documentType', 'certificateNumber', 'issuedDate', 'expiryDate', 'verified', 'pdfUrl', 'notes', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 180 &&
+        data.issuer is string && data.issuer.size() >= 2 && data.issuer.size() <= 180 &&
+        data.documentType is string && data.documentType.size() >= 2 && data.documentType.size() <= 100 &&
+        isOptionalString(data, 'certificateNumber', 100) &&
+        isOptionalString(data, 'issuedDate', 30) &&
+        isOptionalString(data, 'expiryDate', 30) &&
+        data.verified is bool &&
+        data.pdfUrl is string && data.pdfUrl.size() <= 600 &&
+        isOptionalString(data, 'notes', 1000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWebsiteSettings(data) {
+      return data.keys().hasAll(['heroHeadline', 'heroSubheadline', 'aboutTitle', 'aboutIntro', 'contactEmail', 'whatsappNumber', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'heroHeadline', 'heroSubheadline', 'originStatement', 'aboutTitle', 'aboutIntro',
+          'mission', 'vision', 'qualityStatement', 'contactEmail', 'whatsappNumber',
+          'officeAddress', 'footerTagline', 'updatedAt'
+        ]) &&
+        data.heroHeadline is string && data.heroHeadline.size() <= 200 &&
+        data.heroSubheadline is string && data.heroSubheadline.size() <= 300 &&
+        isOptionalString(data, 'originStatement', 400) &&
+        data.aboutTitle is string && data.aboutTitle.size() <= 200 &&
+        data.aboutIntro is string && data.aboutIntro.size() <= 2500 &&
+        isOptionalString(data, 'mission', 1500) &&
+        isOptionalString(data, 'vision', 1500) &&
+        isOptionalString(data, 'qualityStatement', 1500) &&
+        data.contactEmail is string && data.contactEmail.size() <= 200 &&
+        data.whatsappNumber is string && data.whatsappNumber.size() <= 60 &&
+        isOptionalString(data, 'officeAddress', 400) &&
+        isOptionalString(data, 'footerTagline', 240) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSocialLink(data) {
+      return data.keys().hasAll(['platform', 'label', 'url', 'active', 'sortOrder', 'updatedAt']) &&
+        data.keys().hasOnly(['platform', 'label', 'url', 'active', 'sortOrder', 'updatedAt']) &&
+        data.platform in ['facebook', 'instagram', 'linkedin', 'tiktok', 'youtube', 'whatsapp'] &&
+        data.label is string && data.label.size() <= 60 &&
+        data.url is string && data.url.size() <= 500 &&
+        data.active is bool &&
+        data.sortOrder is number &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAnalyticsEvent(data) {
+      return data.keys().hasAll(['eventType', 'path', 'createdAt']) &&
+        data.keys().hasOnly(['eventType', 'path', 'productSlug', 'productName', 'createdAt']) &&
+        data.eventType in ['page_view', 'product_view', 'category_view'] &&
+        data.path is string && data.path.size() >= 1 && data.path.size() <= 200 &&
+        isOptionalString(data, 'productSlug', 100) &&
+        isOptionalString(data, 'productName', 160) &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Startup connection check document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isAdmin() && isValidAdmin(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidId(adminId) && isAdmin() && isValidAdmin(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role']);
+      allow delete: if isValidId(adminId) && isAdmin() && adminId != request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerifiedUser() && request.auth.uid == userId &&
+        isValidUser(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedUser() && isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (request.auth.uid == userId && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow list: if isValidId(userId) && isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow create: if isValidId(userId) && isValidId(docId) && isVerifiedUser() && request.auth.uid == userId &&
+          isValidUserPrivateInfo(incoming(), userId) && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) && isVerifiedUser() &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          (isAdmin() || (request.auth.uid == userId && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'companyName', 'phone', 'country', 'updatedAt'])));
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create: if isValidId(categoryId) && isAdmin() && isValidCategory(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(categoryId) && isAdmin() && isValidCategory(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'name', 'subtitle', 'description', 'heroImage', 'sortOrder', 'active', 'updatedAt']);
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if true;
+      allow create: if isValidId(productId) && isAdmin() && isValidProduct(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(productId) && isAdmin() && isValidProduct(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'name', 'categorySlug', 'shortDescription', 'description', 'origin',
+          'grades', 'particleSize', 'colorVariations', 'puritySpec', 'moistureSpec',
+          'packagingOptions', 'availableWeights', 'privateLabeling', 'exportPackaging',
+          'storageInstructions', 'applications', 'moq', 'shippingOptions', 'modelType',
+          'modelUrl', 'galleryImages', 'featured', 'active', 'updatedAt'
+        ]);
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && (
+        isAdmin() || (isSignedIn() && 'ownerUid' in existing() && existing().ownerUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && 'ownerUid' in existing() && existing().ownerUid == request.auth.uid);
+      allow create: if isValidId(inquiryId) &&
+        isValidInquiry(incoming()) &&
+        incoming().status == 'pending' &&
+        !('internalNotes' in incoming()) &&
+        (!('ownerUid' in incoming()) || (isSignedIn() && incoming().ownerUid == request.auth.uid)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(inquiryId) && isAdmin() && isValidInquiry(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().inquiryRef == existing().inquiryRef &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'internalNotes', 'updatedAt']);
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    match /appointments/{appointmentId} {
+      allow get: if isValidId(appointmentId) && (
+        isAdmin() || (isSignedIn() && 'ownerUid' in existing() && existing().ownerUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && 'ownerUid' in existing() && existing().ownerUid == request.auth.uid);
+      allow create: if isValidId(appointmentId) &&
+        isValidAppointment(incoming()) &&
+        incoming().status == 'pending' &&
+        !('adminNotes' in incoming()) &&
+        !('rescheduledDate' in incoming()) &&
+        !('rescheduledTime' in incoming()) &&
+        (!('ownerUid' in incoming()) || (isSignedIn() && incoming().ownerUid == request.auth.uid)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(appointmentId) && isAdmin() && isValidAppointment(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().bookingRef == existing().bookingRef &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminNotes', 'rescheduledDate', 'rescheduledTime', 'updatedAt'
+        ]);
+      allow delete: if isValidId(appointmentId) && isAdmin();
+    }
+
+    match /appointmentSlots/{slotId} {
+      allow get: if isValidId(slotId);
+      allow list: if true;
+      allow create: if isValidId(slotId) && isAdmin() && isValidAppointmentSlot(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(slotId) && isAdmin() && isValidAppointmentSlot(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['date', 'timeSlots', 'available', 'notes', 'updatedAt']);
+      allow delete: if isValidId(slotId) && isAdmin();
+    }
+
+    match /certificates/{certId} {
+      allow get: if isValidId(certId) && (existing().verified == true || isAdmin());
+      allow list: if existing().verified == true || isAdmin();
+      allow create: if isValidId(certId) && isAdmin() && isValidCertificate(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(certId) && isAdmin() && isValidCertificate(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'issuer', 'documentType', 'certificateNumber', 'issuedDate', 'expiryDate', 'verified', 'pdfUrl', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isValidId(certId) && isAdmin();
+    }
+
+    match /websiteSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create: if isValidId(settingId) && isAdmin() && isValidWebsiteSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && isAdmin() && isValidWebsiteSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'heroHeadline', 'heroSubheadline', 'originStatement', 'aboutTitle', 'aboutIntro',
+          'mission', 'vision', 'qualityStatement', 'contactEmail', 'whatsappNumber',
+          'officeAddress', 'footerTagline', 'updatedAt'
+        ]);
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    match /socialLinks/{linkId} {
+      allow get: if isValidId(linkId);
+      allow list: if true;
+      allow create: if isValidId(linkId) && isAdmin() && isValidSocialLink(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(linkId) && isAdmin() && isValidSocialLink(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['platform', 'label', 'url', 'active', 'sortOrder', 'updatedAt']);
+      allow delete: if isValidId(linkId) && isAdmin();
+    }
+
+    match /analytics/{eventId} {
+      allow get: if isValidId(eventId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(eventId) && isValidAnalyticsEvent(incoming()) &&
+        incoming().createdAt == request.time;
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+  }
+}

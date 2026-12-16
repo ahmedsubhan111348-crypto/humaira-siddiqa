@@ -1,0 +1,338 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized company administrator allowed to manage catalog, inquiries, appointments, and site settings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt"]
+    },
+    "User": {
+      "title": "User",
+      "description": "Public profile record for signed-in users without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII record for a user, readable and writable only by the owner or admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "country": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Salt product category metadata.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "heroImage": { "type": "string", "maxLength": 600 },
+        "sortOrder": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "name", "description", "sortOrder", "active", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Individual Himalayan salt product record with full export specifications.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 100, "pattern": "^[a-z0-9\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "categorySlug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "shortDescription": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 4000 },
+        "origin": { "type": "string", "maxLength": 200 },
+        "grades": { "type": "array" },
+        "particleSize": { "type": "string", "maxLength": 200 },
+        "colorVariations": { "type": "string", "maxLength": 300 },
+        "puritySpec": { "type": "string", "maxLength": 500 },
+        "moistureSpec": { "type": "string", "maxLength": 200 },
+        "packagingOptions": { "type": "array" },
+        "availableWeights": { "type": "array" },
+        "privateLabeling": { "type": "string", "maxLength": 500 },
+        "exportPackaging": { "type": "string", "maxLength": 600 },
+        "storageInstructions": { "type": "string", "maxLength": 500 },
+        "applications": { "type": "array" },
+        "moq": { "type": "string", "maxLength": 200 },
+        "shippingOptions": { "type": "array" },
+        "modelType": { "type": "string", "enum": ["crystal-jar", "coarse-crystals", "fine-grain", "salt-block", "salt-lamp", "bath-crystals"] },
+        "modelUrl": { "type": "string", "maxLength": 600 },
+        "galleryImages": { "type": "array" },
+        "featured": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "slug",
+        "name",
+        "categorySlug",
+        "shortDescription",
+        "description",
+        "origin",
+        "grades",
+        "particleSize",
+        "colorVariations",
+        "puritySpec",
+        "moistureSpec",
+        "packagingOptions",
+        "availableWeights",
+        "privateLabeling",
+        "exportPackaging",
+        "storageInstructions",
+        "applications",
+        "moq",
+        "shippingOptions",
+        "modelType",
+        "galleryImages",
+        "featured",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Export Request for Quotation (RFQ) submitted by international buyers.",
+      "type": "object",
+      "properties": {
+        "inquiryRef": { "type": "string", "minLength": 4, "maxLength": 40, "pattern": "^[A-Z0-9\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "businessEmail": { "type": "string", "minLength": 5, "maxLength": 200 },
+        "whatsappNumber": { "type": "string", "minLength": 5, "maxLength": 50 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "destinationPort": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "containerType": { "type": "string", "enum": ["20FT Container", "40FT Container", "Custom Container Inquiry"] },
+        "products": { "type": "array" },
+        "estimatedQuantity": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "packagingPreference": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "customNotes": { "type": "string", "maxLength": 3000 },
+        "referenceDocName": { "type": "string", "maxLength": 200 },
+        "referenceDocUrl": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["pending", "reviewing", "quoted", "confirmed", "archived"] },
+        "internalNotes": { "type": "string", "maxLength": 3000 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "inquiryRef",
+        "fullName",
+        "companyName",
+        "businessEmail",
+        "whatsappNumber",
+        "country",
+        "destinationPort",
+        "containerType",
+        "products",
+        "estimatedQuantity",
+        "packagingPreference",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Import consultation appointment booking.",
+      "type": "object",
+      "properties": {
+        "bookingRef": { "type": "string", "minLength": 4, "maxLength": 40, "pattern": "^[A-Z0-9\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "businessEmail": { "type": "string", "minLength": 5, "maxLength": 200 },
+        "whatsappNumber": { "type": "string", "minLength": 5, "maxLength": 50 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "interestedProduct": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "expectedQuantity": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "containerType": { "type": "string", "enum": ["20FT Container", "40FT Container", "Custom Container Inquiry"] },
+        "preferredDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "preferredTime": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "meetingType": { "type": "string", "enum": ["Online Meeting", "WhatsApp Meeting", "Phone Consultation", "In-Person Business Meeting"] },
+        "message": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "rescheduled"] },
+        "adminNotes": { "type": "string", "maxLength": 2000 },
+        "rescheduledDate": { "type": "string", "maxLength": 20 },
+        "rescheduledTime": { "type": "string", "maxLength": 40 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bookingRef",
+        "fullName",
+        "companyName",
+        "businessEmail",
+        "whatsappNumber",
+        "country",
+        "city",
+        "interestedProduct",
+        "expectedQuantity",
+        "containerType",
+        "preferredDate",
+        "preferredTime",
+        "meetingType",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppointmentSlot": {
+      "title": "AppointmentSlot",
+      "description": "Admin-managed available dates and time slots for consultations.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "timeSlots": { "type": "array" },
+        "available": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["date", "timeSlots", "available", "updatedAt"]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Verified quality assurance or laboratory test certificate uploaded by the company.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "issuer": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "documentType": { "type": "string", "maxLength": 100 },
+        "certificateNumber": { "type": "string", "maxLength": 100 },
+        "issuedDate": { "type": "string", "maxLength": 30 },
+        "expiryDate": { "type": "string", "maxLength": 30 },
+        "verified": { "type": "boolean" },
+        "pdfUrl": { "type": "string", "maxLength": 600 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "issuer", "documentType", "verified", "pdfUrl", "createdAt", "updatedAt"]
+    },
+    "WebsiteSettings": {
+      "title": "WebsiteSettings",
+      "description": "Company-wide editable website copy and contact settings.",
+      "type": "object",
+      "properties": {
+        "heroHeadline": { "type": "string", "maxLength": 200 },
+        "heroSubheadline": { "type": "string", "maxLength": 300 },
+        "originStatement": { "type": "string", "maxLength": 400 },
+        "aboutTitle": { "type": "string", "maxLength": 200 },
+        "aboutIntro": { "type": "string", "maxLength": 2500 },
+        "mission": { "type": "string", "maxLength": 1500 },
+        "vision": { "type": "string", "maxLength": 1500 },
+        "qualityStatement": { "type": "string", "maxLength": 1500 },
+        "contactEmail": { "type": "string", "maxLength": 200 },
+        "whatsappNumber": { "type": "string", "maxLength": 60 },
+        "officeAddress": { "type": "string", "maxLength": 400 },
+        "footerTagline": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["heroHeadline", "heroSubheadline", "aboutTitle", "aboutIntro", "contactEmail", "whatsappNumber", "updatedAt"]
+    },
+    "SocialLink": {
+      "title": "SocialLink",
+      "description": "Social media platform URL managed by administrator.",
+      "type": "object",
+      "properties": {
+        "platform": { "type": "string", "enum": ["facebook", "instagram", "linkedin", "tiktok", "youtube", "whatsapp"] },
+        "label": { "type": "string", "maxLength": 60 },
+        "url": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["platform", "label", "url", "active", "sortOrder", "updatedAt"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Lightweight page view or product interest event.",
+      "type": "object",
+      "properties": {
+        "eventType": { "type": "string", "enum": ["page_view", "product_view", "category_view"] },
+        "path": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "productSlug": { "type": "string", "maxLength": 100 },
+        "productName": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventType", "path", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Authorized administrator registry."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Public user profiles without PII."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private user PII isolated from public user documents."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Salt product categories."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Full Himalayan salt export product catalogue."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Export RFQ submissions."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Buyer consultation appointment bookings."
+    },
+    "/appointmentSlots/{slotId}": {
+      "schema": { "$ref": "#/entities/AppointmentSlot" },
+      "description": "Admin-managed available appointment dates and time windows."
+    },
+    "/certificates/{certId}": {
+      "schema": { "$ref": "#/entities/Certificate" },
+      "description": "Verified company quality assurance and lab documents."
+    },
+    "/websiteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/WebsiteSettings" },
+      "description": "Global editable corporate website content and contact details."
+    },
+    "/socialLinks/{linkId}": {
+      "schema": { "$ref": "#/entities/SocialLink" },
+      "description": "Editable social media URLs."
+    },
+    "/analytics/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Visitor and product view analytics events."
+    }
+  }
+}
